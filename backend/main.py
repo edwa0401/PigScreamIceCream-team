@@ -1,11 +1,15 @@
-from fastapi import FastAPI,HTTPException 
+from fastapi import FastAPI,HTTPException,Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.exc import SQLAlchemyError
 
 from database import test_db_connection
-from auth import register_customer
 
+from auth import (
+    register_customer,
+    authenticate_customer,
+    create_access_token
+)    
 
 
 # ==========================================
@@ -27,6 +31,24 @@ class CustomerRegistration(BaseModel):
 app = FastAPI(
     title="PigScream Ice Cream API"
 )
+
+
+
+# ==========================================
+# Customer Login Request
+# ==========================================
+
+class CustomerLogin(BaseModel):
+    """
+    Defines the information React must send when a customer logs in.
+    FastAPI automatically validates the email and password fields.
+    """
+
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+
+
 
 # ==========================================
 # Customer Registration Endpoint
@@ -71,6 +93,71 @@ def register_new_customer(customer: CustomerRegistration):
         )
 
     
+
+
+# ==========================================
+# Customer Login Endpoint
+# ==========================================
+
+@app.post("/api/auth/login")
+def login_customer(customer: CustomerLogin, response: Response):
+    """
+    Authenticate a customer and create a login session.
+
+    If credentials are correct, FastAPI creates a JWT
+    and stores it in an HttpOnly browser cookie.
+    """
+
+    try:
+        # Verify the customer's email and password against PostgreSQL.
+        authenticated_customer = authenticate_customer(
+            email=str(customer.email),
+            password=customer.password
+        )
+
+        # Use the same error message for an incorrect email or password.
+        if authenticated_customer is None:
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid email or password."
+            )
+
+        # Create a signed JWT containing the customer's ID.
+        access_token = create_access_token(
+            authenticated_customer["customer_id"]
+        )
+
+        # Store the JWT in an HttpOnly cookie.
+        # JavaScript running in the browser cannot read this cookie.
+        response.set_cookie(
+            key="access_token",
+            value=access_token,
+            httponly=True,
+            secure=False,  # Local development only; use True in production HTTPS.
+            samesite="lax",
+            max_age=60 * 60,
+            path="/"
+        )
+
+        # Return safe customer information to React.
+        return {
+            "message": "Login successful!",
+            "customer": authenticated_customer
+        }
+
+    except HTTPException:
+        # Preserve the intentional 401 login error.
+        raise
+
+    except SQLAlchemyError:
+        # Do not expose internal database details to the customer.
+        raise HTTPException(
+            status_code=503,
+            detail="Login is temporarily unavailable. Please try again."
+        )
+
+
+
 
 @app.get("/health")
 def health_check():

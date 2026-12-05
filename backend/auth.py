@@ -229,3 +229,50 @@ def register_customer(
         # Handle a duplicate email if two registration requests
         # attempt to create the same account at the same time.
         return None
+
+
+
+
+# ==========================================
+# Customer Login
+# ==========================================
+
+def authenticate_customer(email: str, password: str) -> dict | None:
+    """
+    Authenticate a customer using their email and password.
+
+    Returns safe customer information if login succeeds.
+    Returns None if the email or password is incorrect.
+    """
+
+    # Normalize the email so capitalization and extra spaces
+    # do not prevent a customer from logging in.
+    email = email.strip().lower()
+
+    # Look up the customer and their stored password hash.
+    with engine.connect() as connection:
+        customer = connection.execute(
+            text("""
+                SELECT customer_id, customer_name, email, password_hash
+                FROM public.customer_info
+                WHERE LOWER(email) = :email
+            """),
+            {"email": email}
+        ).mappings().first()
+
+    # Return None if the email does not exist or no password
+    # has been set for this account.
+    if not customer or not customer["password_hash"]:
+        return None
+
+    # Compare the entered password with the stored Argon2 hash.
+    if not verify_password(password, customer["password_hash"]):
+        return None
+
+    # Return only safe customer information.
+    # Never send the password or password hash to React.
+    return {
+        "customer_id": customer["customer_id"],
+        "customer_name": customer["customer_name"],
+        "email": customer["email"]
+    }
