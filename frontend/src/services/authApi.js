@@ -1,87 +1,106 @@
 // Authentication API functions used by the React login/signup form.
 // Frontend API requests will use relative `/api/...` URLs.
-// TODO (Harshini): Agree on how the backend remembers a login (for example,
-// an HttpOnly session cookie) and which safe customer fields the API returns.
+// FastAPI keeps customers logged in with an HttpOnly cookie, so React never sees the token.
 // The header uses `customer_name` to greet the customer.
 
 /**
- * Prepare the information submitted by the Sign Up form.
+ * Send the Sign Up form info to FastAPI to create a new account.
  *
- * @param {Object} registration - The signup information collected by AuthUser.jsx.
- * @param {string} registration.customer_name - The name the customer types into Sign Up.
- * @param {string} registration.email - The email they want to use for their account.
- * @param {string} registration.password - Their chosen password; FastAPI must hash it before saving.
- * @returns {Promise<Object>} The backend's registration result once connected.
- * @throws {Error} If registration fails; currently always throws because the API is not connected.
+ * @param {Object} registration - The signup info collected by AuthUser.jsx.
+ * @param {string} registration.customer_name - The customer's name.
+ * @param {string} registration.email - The email for their account.
+ * @param {string} registration.password - Their chosen password (FastAPI hashes it).
+ * @returns {Promise<Object>} The new customer's info: customer_id, customer_name, email.
+ * @throws {Error} With a friendly message if signing up doesn't work.
  */
 
 // SIGNUP ENDPOINT
-// eslint-disable-next-line no-unused-vars -- params are used once the real request is implemented
 export async function registerCustomer({ customer_name, email, password }) {
-    // PURPOSE:
-    // Send signup information to FastAPI so it can create a customer account.
-    //
-    // TODO (Harshini):
-    // Connect this function to your registration endpoint using a relative `/api/...` URL.
-    // Send JSON containing { customer_name, email, password } from AuthUser.jsx.
-    // FastAPI should validate the information, hash the password, and save the
-    // customer in `public.customer_info`.
-    // Do not send customer_id, registration_date, password_hash, or confirmPassword.
-    // On success, return the backend's response. AuthUser.jsx will show a
-    // success message and switch to the Log In tab.
-    //
-    // ERRORS:
-    // If the email already exists, FastAPI should return HTTP 409 Conflict.
-    // Translate that into: new Error('This email is already registered.')
-    // For other failures, throw a clear, user-friendly Error.
-    // AuthUser.jsx already displays errors without closing the form.
-    //
-    // DOCS:
-    // Document the registration endpoint, request fields, response, and error
-    // codes in docs/psic-api.md.
+	let response;
+	try {
+		response = await fetch('/api/auth/register', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ customer_name, email, password }),
+		});
+	} catch {
+		// fetch only fails like this when the server can't be reached at all
+		throw new Error('Could not reach the server. Please try again later.');
+	}
 
-    throw new Error('Accounts are coming soon! Signing up is not available yet.')
+	// 201 means the account was made, so hand back the new customer's info
+	if (response.ok) {
+		const data = await response.json();
+		return data.customer;
+	}
+
+	// 409 means someone already signed up with this email
+	if (response.status === 409) {
+		throw new Error('This email is already registered.');
+	}
+
+	// 422 means something in the signup form didn't pass validation
+	if (response.status === 422) {
+		const body = await response.json().catch(() => null);
+		const field = body?.detail?.[0]?.loc?.at(-1);
+
+		const messages = {
+			customer_name: 'Please enter a name (50 characters max).',
+			email: 'Please enter a valid email address.',
+			password: 'Password must be 8 to 128 characters.',
+		};
+
+		throw new Error(messages[field] ?? 'Please check your information and try again.');
+	}
+
+	throw new Error('Sign up failed. Please try again later.');
 }
 
-
 /**
- * Prepare the credentials submitted by the Log In form.
+ * Send the Log In form info to FastAPI to log the customer in.
  *
- * @param {Object} credentials - The two values the customer enters to log in.
- * @param {string} credentials.email - The email address of their existing account.
- * @param {string} credentials.password - The password they typed; send it securely to FastAPI, never save it in React.
- * @returns {Promise<Object>} Verified customer information from FastAPI, without the password or password_hash.
- * @throws {Error} If login fails; currently always throws because the API is not connected.
+ * @param {Object} credentials - The login info collected by AuthUser.jsx.
+ * @param {string} credentials.email - The email of their account.
+ * @param {string} credentials.password - The password they typed (never saved in React).
+ * @returns {Promise<Object>} The logged-in customer's info: customer_id, customer_name, email.
+ * @throws {Error} With a friendly message if logging in doesn't work.
  */
 
 // LOGIN ENDPOINT
-// eslint-disable-next-line no-unused-vars -- params are used once the real request is implemented
 export async function loginCustomer({ email, password }) {
-    // PURPOSE:
-    // Ask FastAPI to check the customer's email and password and log them in.
-    //
-    // TODO (Harshini):
-    // Connect this function to your login endpoint using a relative `/api/...` URL.
-    // Send JSON containing { email, password } from AuthUser.jsx.
-    // FastAPI should find the customer, compare the password with password_hash,
-    // and create a real login session if the details match.
-    // Return safe customer information that includes customer_name for the header.
-    // Never return password_hash, and do not store passwords in the frontend.
-    //
-    // ERRORS:
-    // For an incorrect email OR password, FastAPI should return HTTP 401 Unauthorized.
-    // Translate it into: new Error('Invalid email or password.')
-    // Use that same message for both cases so the form doesn't reveal which
-    // email addresses have accounts. Throw readable errors for other failures.
-    // AuthUser.jsx already displays those errors without closing the form.
-    //
-    // DOCS:
-    // Document the login endpoint, request fields, response, and error codes
-    // in docs/psic-api.md.
+	let response;
+	try {
+		response = await fetch('/api/auth/login', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ email, password }),
+			// lets the browser save the login cookie FastAPI sends back
+			credentials: 'include',
+		});
+	} catch {
+		// fetch only fails like this when the server can't be reached at all
+		throw new Error('Could not reach the server. Please try again later.');
+	}
 
-    throw new Error('Logging in is not available yet.')
+	// 200 means the login worked, so hand back just the customer's info
+	if (response.ok) {
+		const data = await response.json();
+		return data.customer;
+	}
+
+	// 401 means the email or password is wrong (same message for both on purpose)
+	if (response.status === 401) {
+		throw new Error('Invalid email or password.');
+	}
+
+	// 422 means the form info didn't pass FastAPI's checks
+	if (response.status === 422) {
+		throw new Error('Please enter a valid email address and your password.');
+	}
+
+	// anything else is a problem on the server's side
+	throw new Error('Log in failed. Please try again later.');
 }
-
 
 /**
  * Ask FastAPI whether this browser still has a valid login session.

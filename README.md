@@ -43,7 +43,13 @@ The backend runs locally at `http://localhost:8000`:
 
 Press `Ctrl+C` in each terminal to stop its server.
 
-> **Backend dependencies:** `backend/requirements.txt` is currently a draft, not an installable requirements file. Once the backend developer finalizes it, the team can switch to `python -m pip install -r requirements.txt`.
+> **Backend dependencies:** `backend/requirements.txt`
+
+To install backend dependencies from the terminal you must run this command from the `backend/` directory.
+
+```
+python -m pip install -r requirements.txt
+```
 
 ## Project guides
 
