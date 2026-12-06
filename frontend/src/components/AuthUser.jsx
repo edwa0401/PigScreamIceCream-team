@@ -1,11 +1,8 @@
 import { useState } from 'react'
 import logo from '../assets/logo.png'
-import Modal from './Modal.jsx'
 import { loginCustomer, registerCustomer } from '../services/authApi.js'
+import Modal from './Modal.jsx'
 
-//TODO Log In and Sign Up validate locally, then call loginCustomer() / registerCustomer().
-//TODO Both are placeholders that throw until the backend endpoints exist (see services/authApi.js),
-//TODO so their "not available yet" messages show in the form notice.
 const AuthUser = ({ onClose, onLoginSuccess }) => {
     const [mode, setMode] = useState('login')
     const [notice, setNotice] = useState('')
