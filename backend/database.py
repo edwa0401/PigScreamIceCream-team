@@ -14,6 +14,13 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 if not DATABASE_URL:
     raise ValueError("DATABASE_URL is missing from .env")
 
+# Hosting providers (such as Render) give URLs starting with postgres:// or
+# postgresql://. Tell SQLAlchemy to use the Psycopg 3 driver for them.
+for prefix in ("postgres://", "postgresql://"):
+    if DATABASE_URL.startswith(prefix):
+        DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL[len(prefix):]
+        break
+
 # Create the database engine
 engine = create_engine(
     DATABASE_URL,

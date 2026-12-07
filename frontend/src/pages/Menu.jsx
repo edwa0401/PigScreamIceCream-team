@@ -1,22 +1,76 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import AuthUser from '../components/AuthUser.jsx'
 import CategoryNav from '../components/CategoryNav.jsx'
 import ItemCard from '../components/ItemCard.jsx'
 import ItemDetails from '../components/ItemDetails.jsx'
 
-//! TEMPORARY DATA: local placeholder data until the FastAPI backend is available
-import { ALL_CATEGORIES, categories, menuItems } from '../data/menuItems.js'
+import { getFlavorImageByName } from '../data/flavorImages.js'
+// local placeholder data: used only if the FastAPI /api/flavors request fails
+import { ALL_CATEGORIES, categories as placeholderCategories, menuItems } from '../data/menuItems.js'
+import { fetchFlavors } from '../services/flavorsApi.js'
+
+// placeholder items still get their real picture when one exists for that flavor name
+const placeholderItems = menuItems.map((item) => ({
+    ...item,
+    image: getFlavorImageByName(item.name) || item.image,
+}))
+
+// icons for the category buttons; any category not listed gets the default
+const CATEGORY_ICONS = {
+    Classic: '⭐',
+    Chocolate: '🍫',
+    'Chocolate / Mint': '🌿',
+    'Chocolate / Toffee': '🍫',
+    Caramel: '🍮',
+    'Caramel / Mix-in': '🍮',
+    Coffee: '☕',
+    'Dessert-inspired': '🍰',
+    Fruit: '🍓',
+    'Mix-in': '🍪',
+    Nut: '🥜',
+    Sherbet: '🍧',
+}
+const DEFAULT_CATEGORY_ICON = '🍨'
+
+// build the category buttons from whichever categories the flavors use
+function buildCategories(items) {
+    const names = [...new Set(items.map((item) => item.category))].sort()
+    return [
+        { name: ALL_CATEGORIES, icon: '🍦' },
+        ...names.map((name) => ({ name, icon: CATEGORY_ICONS[name] || DEFAULT_CATEGORY_ICON })),
+    ]
+}
 
 const Menu = ({ customer, onLoginSuccess }) => {
     const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORIES)
     const [selectedItem, setSelectedItem] = useState(null)
     const [isAuthOpen, setIsAuthOpen] = useState(false)
+    const [items, setItems] = useState(placeholderItems)
+    const [categories, setCategories] = useState(placeholderCategories)
 
-    //! TEMPORARY: filtering happens locally for now; later this will be a backend query
+    // load the real flavors (with their pictures) from FastAPI; keep the placeholders if it fails
+    useEffect(() => {
+        let ignore = false
+        fetchFlavors()
+            .then((flavors) => {
+                if (ignore || flavors.length === 0) return
+                setItems(flavors)
+                setCategories(buildCategories(flavors))
+                setSelectedCategory(ALL_CATEGORIES)
+            })
+            .catch((error) => {
+                console.warn('Using placeholder menu data:', error.message)
+            })
+        return () => {
+            ignore = true
+        }
+    }, [])
+
+    // filtering happens in the browser; the full flavor list is small
     const visibleItems =
         selectedCategory === ALL_CATEGORIES
-            ? menuItems
-            : menuItems.filter((item) => item.category === selectedCategory)
+            ? items
+            : items.filter((item) => item.category === selectedCategory)
 
     // unauthenticated customers are asked to log in / sign up first.
     // `customer` is only set once the backend has verified a session, so until the

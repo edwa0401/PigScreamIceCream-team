@@ -3,7 +3,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.exc import SQLAlchemyError
 
-from database import test_db_connection
+from sqlalchemy import text
+
+from database import engine, test_db_connection
 
 from auth import (
     register_customer,
@@ -236,6 +238,52 @@ def get_current_customer(
     }
 
 
+# ==========================================
+# Flavors Endpoint
+# ==========================================
+
+@app.get("/api/flavors")
+def list_flavors():
+    """
+    Return every flavor for the Menu page, with its category name and
+    image file name (matched to a bundled image by the frontend).
+    """
+
+    query = text("""
+        SELECT
+            f.flavor_id,
+            f.flavor_name,
+            c.category_name,
+            f.description,
+            f.calories,
+            f.serving_size_grams,
+            f.allergens,
+            f.availability_status,
+            f.image_filename
+        FROM public.flavors AS f
+        JOIN public.categories AS c ON c.category_id = f.category_id
+        ORDER BY f.flavor_id
+    """)
+
+    try:
+        with engine.connect() as connection:
+            rows = connection.execute(query).mappings().all()
+    except SQLAlchemyError:
+        raise HTTPException(
+            status_code=503,
+            detail="Flavors are temporarily unavailable. Please try again."
+        )
+
+    return [
+        {
+            **row,
+            "calories": float(row["calories"]) if row["calories"] is not None else None,
+            "serving_size_grams": float(row["serving_size_grams"]) if row["serving_size_grams"] is not None else None,
+        }
+        for row in rows
+    ]
+
+
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
@@ -278,3 +326,20 @@ def get_api_message():
     return {
         "message": "Hello from PigScream FastAPI backend!"
     }
+
+
+# ==========================================
+# Website (production only)
+# ==========================================
+# When frontend/dist exists (after `npm run build`), FastAPI serves the website
+# itself, so one server hosts both the site and the /api routes.
+# This block must stay LAST so the API routes above take priority.
+
+from pathlib import Path
+
+from fastapi.staticfiles import StaticFiles
+
+FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+
+if FRONTEND_DIST.is_dir():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")
