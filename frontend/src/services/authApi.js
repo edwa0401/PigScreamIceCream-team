@@ -143,26 +143,26 @@ export async function getCurrentCustomer() {
  * from the browser's existing authentication information.
  *
  * @returns {Promise<void>} Finishes after FastAPI confirms that logout worked.
- * @throws {Error} If logout fails; currently always throws because the API is not connected.
+ * @throws {Error} With a friendly message if logging out doesn't work.
  */
 
 // LOGOUT ENDPOINT
 export async function logoutCustomer() {
-    // PURPOSE:
-    // Log the customer out so their current login session can no longer be used.
-    //
-    // TODO (Harshini):
-    // Connect this function to your logout endpoint using a relative `/api/...` URL.
-    // Have FastAPI end the active session. Only finish successfully after the
-    // backend confirms logout; App.jsx will then clear the customer from React.
-    //
-    // ERRORS:
-    // If logout fails, throw a user-friendly Error instead of reporting success.
-    // App.jsx currently keeps the customer state and logs the error to the console.
-    //
-    // DOCS:
-    // Document the logout endpoint, expected response, and error codes
-    // in docs/psic-api.md.
+	// TODO (Harshini): document the logout endpoint and its responses in docs/psic-api.md.
+	let response;
+	try {
+		response = await fetch('/api/auth/logout', {
+			method: 'POST',
+			// sends the login cookie so FastAPI can tell the browser to delete it
+			credentials: 'include',
+		});
+	} catch {
+		// fetch only fails like this when the server can't be reached at all
+		throw new Error('Could not reach the server. Please try again later.');
+	}
 
-    throw new Error('Logging out is not available yet.')
+	// anything other than a 2xx means FastAPI didn't confirm the logout
+	if (!response.ok) {
+		throw new Error('Log out failed. Please try again later.');
+	}
 }

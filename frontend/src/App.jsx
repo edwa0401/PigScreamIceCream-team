@@ -55,6 +55,8 @@ function App() {
         try {
             await logoutCustomer()
             setCustomer(null)
+            // send them back to Home (our hashchange listener swaps the page)
+            window.location.hash = '#/home'
         } catch (error) {
             // If FastAPI cannot confirm logout, don't pretend it succeeded.
             console.error('Logout failed:', error.message)
