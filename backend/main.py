@@ -1,4 +1,4 @@
-from fastapi import FastAPI,HTTPException,Response
+from fastapi import FastAPI,HTTPException,Response, Cookie
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.exc import SQLAlchemyError
@@ -8,7 +8,9 @@ from database import test_db_connection
 from auth import (
     register_customer,
     authenticate_customer,
-    create_access_token
+    create_access_token,
+    verify_access_token,
+    get_customer_by_id
 )    
 
 
@@ -157,6 +159,81 @@ def login_customer(customer: CustomerLogin, response: Response):
         )
 
 
+
+# ==========================================
+# Customer Logout Endpoint
+# ==========================================
+
+@app.post("/api/auth/logout")
+def logout_customer(response: Response):
+    """
+    Log out the customer by clearing the authentication cookie.
+
+    This removes the JWT cookie from the customer's browser.
+    The customer account remains stored in PostgreSQL.
+    """
+
+    response.delete_cookie(
+        key="access_token",
+        httponly=True,
+        secure=False,  # Local development only; use True in production HTTPS.
+        samesite="lax",
+        path="/"
+    )
+
+    #print("Logout response headers:", response.headers)
+
+    return {
+        "message": "Logout successful!"
+    }
+
+# ==========================================
+# Get Current Logged-In Customer Endpoint
+# ==========================================
+
+@app.get("/api/auth/me")
+def get_current_customer(
+    access_token: str | None = Cookie(default=None)
+):
+    """
+    Check whether a customer is logged in.
+
+    Reads the JWT from the browser's access_token cookie,
+    verifies it, and returns the customer's safe account information.
+    """
+
+    # Check whether the browser sent an authentication cookie.
+    if not access_token:
+        raise HTTPException(
+            status_code=401,
+            detail="You are not logged in. Please log in."
+        )
+
+    # Verify the JWT and retrieve the customer ID.
+    customer_id = verify_access_token(access_token)
+
+    # Reject missing, invalid, or expired authentication tokens.
+    if customer_id is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Your session is invalid or expired. Please log in again."
+        )
+
+    # Retrieve the customer's information from PostgreSQL.
+    customer = get_customer_by_id(customer_id)
+
+    # Check whether the customer account still exists.
+    if customer is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Customer account could not be found. Please log in again."
+        )
+
+    # Return safe customer information to the frontend.
+    return {
+        "message": "Customer is logged in.",
+        "customer": customer
+    }
 
 
 @app.get("/health")

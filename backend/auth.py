@@ -276,3 +276,34 @@ def authenticate_customer(email: str, password: str) -> dict | None:
         "customer_name": customer["customer_name"],
         "email": customer["email"]
     }
+
+
+# ==========================================
+# Get Customer Information
+# ==========================================
+
+def get_customer_by_id(customer_id: int) -> dict | None:
+    """
+    Retrieve a customer's safe account information using their customer ID.
+
+    Returns customer information if the account exists.
+    Returns None if the customer cannot be found.
+    """
+
+    # Connect to PostgreSQL and look up the customer.
+    with engine.connect() as connection:
+        customer = connection.execute(
+            text("""
+                SELECT customer_id, customer_name, email
+                FROM public.customer_info
+                WHERE customer_id = :customer_id
+            """),
+            {"customer_id": customer_id}
+        ).mappings().first()
+
+    # Return None if the customer account does not exist.
+    if not customer:
+        return None
+
+    # Return safe customer information only.
+    return dict(customer)
