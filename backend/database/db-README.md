@@ -108,10 +108,10 @@ backend/
 
 Enter your PostgreSQL password when prompted. This command **deletes and recreates** our project database.
 
-**Linux:**
+**Bash Terminal:**
 
 ```bash
-sudo -u postgres psql -d postgres -v ON_ERROR_STOP=1 < backend/database/schema.sql
+psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f backend/database/schema.sql
 ```
 
 ### 2. Add our starting flavors — `seed.sql`
@@ -122,10 +122,10 @@ sudo -u postgres psql -d postgres -v ON_ERROR_STOP=1 < backend/database/schema.s
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f backend/database/seed.sql
 ```
 
-**Linux:**
+**Bash Terminal:**
 
 ```bash
-sudo -u postgres psql -d postgres -v ON_ERROR_STOP=1 < backend/database/seed.sql
+psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f backend/database/seed.sql
 ```
 
 When it's finished, the script should show **12 categories** and **20 flavors**.
