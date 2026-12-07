@@ -113,6 +113,10 @@ CREATE TABLE public.flavors (
     -- adding text fields and hard coding the values, opting to NOT use join queries for data
     allergens VARCHAR(500) NOT NULL DEFAULT '',
 
+    -- image file name only (e.g. '01 Vanilla Dream.png'); the file lives in frontend/src/assets/ice-cream-images
+    -- the frontend matches this name to its bundled image; NULL means the frontend shows its fallback icon
+    image_filename VARCHAR(255),
+
     price NUMERIC(8,2) NOT NULL DEFAULT 0.00,
     availability_status VARCHAR(20) NOT NULL DEFAULT 'Available',
     stock_quantity INTEGER NOT NULL DEFAULT 1000,
@@ -162,6 +166,9 @@ CREATE TABLE public.flavors (
         CHECK (sodium_mg IS NULL OR sodium_mg >= 0),
 
     */
+
+    CONSTRAINT ck_flavors_image_filename
+        CHECK (image_filename IS NULL OR BTRIM(image_filename) <> ''),
 
     CONSTRAINT ck_flavors_price
         CHECK (price >= 0),
