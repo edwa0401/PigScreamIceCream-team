@@ -25,7 +25,7 @@ function App() {
     const [isCheckingSession, setIsCheckingSession] = useState(true)
 
     // Check for an existing login when the site opens or refreshes.
-    // Until Harshini connects the API, getCurrentCustomer() returns null.
+    // getCurrentCustomer() asks FastAPI and returns null if nobody is logged in.
     useEffect(() => {
         let ignore = false
         getCurrentCustomer()

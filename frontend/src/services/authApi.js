@@ -105,34 +105,40 @@ export async function loginCustomer({ email, password }) {
 /**
  * Ask FastAPI whether this browser still has a valid login session.
  *
- * This function takes no parameters: the browser will send its session
- * information using the approach agreed upon with the backend.
+ * This function takes no parameters: the browser sends the login cookie
+ * and FastAPI decides whether it is still valid.
  *
  * @returns {Promise<Object|null>} Verified customer details if logged in, or null if logged out.
+ * @throws {Error} With a friendly message if the server can't be reached or has a problem.
  */
 
 // SESSION CHECK ENDPOINT
 export async function getCurrentCustomer() {
-    // PURPOSE:
-    // Find out if a customer is already logged in, such as after refreshing the page.
-    //
-    // TODO (Harshini):
-    // Connect this function to your session-check endpoint using a relative `/api/...` URL.
-    // FastAPI should check the browser's session and return the same safe customer
-    // information as loginCustomer() when the session is valid.
-    // Return null if the customer is not logged in or the session has expired.
-    //
-    // ERRORS:
-    // Treat an unauthenticated/expired session (for example, HTTP 401) as null.
-    // For network or server failures, throw an Error; App.jsx will keep the
-    // visitor logged out instead of guessing that they have an active session.
-    //
-    // DOCS:
-    // Document the session-check endpoint, success response, and error codes
-    // in docs/psic-api.md.
+	// TODO (Harshini): document the session-check endpoint and its responses in docs/psic-api.md.
+	let response;
+	try {
+		response = await fetch('/api/auth/me', {
+			// sends the login cookie so FastAPI can check if the customer is still logged in
+			credentials: 'include',
+		});
+	} catch {
+		// fetch only fails like this when the server can't be reached at all
+		throw new Error('Could not reach the server. Please try again later.');
+	}
 
-    // Placeholder: nobody can be authenticated until the backend exists.
-    return null
+	// 200 means the session is valid, so hand back just the customer's info
+	if (response.ok) {
+		const data = await response.json();
+		return data.customer;
+	}
+
+	// 401 means nobody is logged in (or the session expired), which is normal for visitors
+	if (response.status === 401) {
+		return null;
+	}
+
+	// anything else is a problem on the server's side, so don't guess they're logged in
+	throw new Error('Could not check your login. Please try again later.');
 }
 
 
