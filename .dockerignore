@@ -1,0 +1,8 @@
+# Keep local secrets and build output out of the Docker image
+**/.env
+**/.env.*
+**/.venv
+**/__pycache__
+**/node_modules
+frontend/dist
+.git
